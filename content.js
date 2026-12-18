@@ -670,7 +670,291 @@ window.CONTENT = {
         ["Vo voľnom čase rád čítam.", ["В свобо'дное вре'мя я люблю' чита'ть."]],
         ["Poznám ho dlho.", ["Я его' давно' зна'ю."]]
       ]
+    },
+
+    /* ───────────── BONUS (week: 0) – kedykoľvek, mimo poradia ───────────── */
+    {
+      id: "b1", week: 0, order: 1, title: "Dni a časové výrazy",
+      goal: "Dni v týždni, dnes/zajtra/včera a časti dňa (ráno, večer…).",
+      items: [
+        ["понеде'льник", "pondelok"],
+        ["вто'рник", "utorok"],
+        ["среда'", "streda"],
+        ["четве'рг", "štvrtok"],
+        ["пя'тница", "piatok"],
+        ["суббо'та", "sobota"],
+        ["воскресе'нье", "nedeľa", "POZOR: неде́ля = týždeň!"],
+        ["сего'дня", "dnes", "„г“ sa číta ako [v]: [sivódňa]"],
+        ["за'втра", "zajtra"],
+        ["вчера'", "včera"],
+        ["у'тром", "ráno"],
+        ["днём", "cez deň"],
+        ["ве'чером", "večer"],
+        ["но'чью", "v noci"],
+        ["в понеде'льник", "v pondelok"],
+        ["в сре'ду", "v stredu", "среда́ → в сре́ду (prízvuk sa posúva)"],
+        ["на выходны'х", "cez víkend"],
+        ["како'й сего'дня день?", "aký je dnes deň?"]
+      ],
+      text: {
+        lines: [
+          ["Сего'дня понеде'льник.", "Dnes je pondelok."],
+          ["В понеде'льник и в сре'ду я рабо'таю в о'фисе.", "V pondelok a v stredu pracujem v kancelárii."],
+          ["Во вто'рник, в четве'рг и в пя'тницу я рабо'таю до'ма.", "V utorok, vo štvrtok a v piatok pracujem z domu."],
+          ["В суббо'ту у'тром я хожу' в спортза'л.", "V sobotu ráno chodím do posilňovne."],
+          ["А в воскресе'нье я отдыха'ю.", "A v nedeľu oddychujem."]
+        ],
+        q: [
+          { q: "Kedy pracuje v kancelárii?", opts: ["V pondelok a v stredu", "V utorok a vo štvrtok", "Cez víkend"], a: 0 },
+          { q: "Čo robí v nedeľu?", opts: ["Oddychuje", "Pracuje z domu", "Ide do posilňovne"], a: 0 }
+        ]
+      },
+      grammar: {
+        title: "Kedy? в + deň, časti dňa bez predložky",
+        html: "<p><b>в</b> + 4. pád (ako slovenské „v pondelok“): -а → -у.</p><table><tr><td>в понеде́льник</td><td>во вто́рник</td></tr><tr><td>в сре́ду</td><td>в четве́рг</td></tr><tr><td>в пя́тницу</td><td>в суббо́ту</td></tr><tr><td>в воскресе́нье</td><td></td></tr></table><p>Pred вт- sa píše <b>во</b>: во вто́рник.</p><p><b>Časti dňa</b> sú 7. pád bez predložky: <b>у́тром</b>, <b>днём</b>, <b>ве́чером</b>, <b>но́чью</b>.</p>",
+        ex: [
+          { q: "Я рабо́таю в ___. (streda)", opts: ["среда", "среду", "среде"], a: 1 },
+          { q: "___ я сплю. (v noci)", opts: ["Ночью", "Ночь", "В ночь"], a: 0 },
+          { q: "Мы встреча́емся в ___. (piatok)", opts: ["пятница", "пятницу", "пятнице"], a: 1 },
+          { q: "___ вто́рник", opts: ["В", "Во", "На"], a: 1 }
+        ]
+      },
+      write: [
+        ["Dnes je piatok.", ["Сего'дня пя'тница."]],
+        ["V sobotu oddychujem.", ["В суббо'ту я отдыха'ю."]],
+        ["Aký je dnes deň?", ["Како'й сего'дня день?"]],
+        ["zajtra ráno", ["за'втра у'тром"]],
+        ["Vo štvrtok pracujem z domu.", ["В четве'рг я рабо'таю до'ма."]]
+      ]
+    },
+    {
+      id: "b2", week: 0, order: 2, title: "Mesiace a ročné obdobia",
+      goal: "Mesiace, ročné obdobia a povieš, kedy máš narodeniny.",
+      items: [
+        ["янва'рь", "január"],
+        ["февра'ль", "február"],
+        ["март", "marec"],
+        ["апре'ль", "apríl"],
+        ["май", "máj"],
+        ["ию'нь", "jún"],
+        ["ию'ль", "júl"],
+        ["а'вгуст", "august"],
+        ["сентя'брь", "september"],
+        ["октя'брь", "október"],
+        ["ноя'брь", "november"],
+        ["дека'брь", "december"],
+        ["зима'", "zima"],
+        ["весна'", "jar"],
+        ["ле'то", "leto"],
+        ["о'сень", "jeseň", "ženský rod"],
+        ["зимо'й", "v zime"],
+        ["весно'й", "na jar"],
+        ["ле'том", "v lete"],
+        ["о'сенью", "na jeseň"],
+        ["в ма'е", "v máji"],
+        ["у меня' день рожде'ния в ию'ле", "mám narodeniny v júli"]
+      ],
+      text: {
+        lines: [
+          ["Моё люби'мое вре'мя го'да — ле'то.", "Moje obľúbené ročné obdobie je leto."],
+          ["Ле'том тепло', и мо'жно мно'го гуля'ть.", "V lete je teplo a dá sa veľa chodiť von."],
+          ["У меня' день рожде'ния в ию'ле.", "Narodeniny mám v júli."],
+          ["Зимо'й я люблю' ката'ться на лы'жах, а о'сенью ча'сто идёт дождь.", "V zime rád lyžujem a na jeseň často prší."]
+        ],
+        q: [
+          { q: "Ktoré ročné obdobie má najradšej?", opts: ["Leto", "Zimu", "Jeseň"], a: 0 },
+          { q: "Kedy má narodeniny?", opts: ["V júli", "V júni", "V januári"], a: 0 }
+        ]
+      },
+      grammar: {
+        title: "в + mesiac (6. pád)",
+        html: "<table><tr><td>в январе́</td><td>в феврале́</td><td>в ма́рте</td></tr><tr><td>в апре́ле</td><td>в ма́е</td><td>в ию́не</td></tr><tr><td>в ию́ле</td><td>в а́вгусте</td><td>в сентябре́</td></tr><tr><td>в октябре́</td><td>в ноябре́</td><td>в декабре́</td></tr></table><p>Mesiace na <b>-ь</b> (január, február, september až december) majú v 6. páde prízvuk na koncovke: в январе́.</p><p><b>Ročné obdobia</b> sú bez predložky: зимо́й, весно́й, ле́том, о́сенью.</p><p>Mesiace aj dni sa po rusky píšu <b>malým písmenom</b>.</p>",
+        ex: [
+          { q: "Я роди́лся в ___. (máj)", opts: ["май", "мае", "мая"], a: 1 },
+          { q: "___ хо́лодно. (v zime)", opts: ["Зимой", "Зима", "В зиму"], a: 0 },
+          { q: "в ___ (december)", opts: ["декабрь", "декабре", "декабря"], a: 1 },
+          { q: "Mesiace sa po rusky píšu…", opts: ["malým písmenom", "veľkým písmenom"], a: 0 }
+        ]
+      },
+      write: [
+        ["V lete je teplo.", ["Ле'том тепло'."]],
+        ["Mám narodeniny v máji.", ["У меня' день рожде'ния в ма'е."]],
+        ["na jeseň", ["о'сенью"]],
+        ["v januári", ["в январе'"]],
+        ["Mám rád jar.", ["Я люблю' весну'."]]
+      ]
+    },
+    {
+      id: "b3", week: 0, order: 3, title: "Čísla do 1000 a ceny",
+      goal: "Desiatky a stovky, opýtaš sa na cenu a zaplatíš.",
+      items: [
+        ["шестьдеся'т", "šesťdesiat"],
+        ["се'мьдесят", "sedemdesiat"],
+        ["во'семьдесят", "osemdesiat"],
+        ["девяно'сто", "deväťdesiat", "výnimka, zapamätaj si"],
+        ["сто", "sto"],
+        ["две'сти", "dvesto"],
+        ["три'ста", "tristo"],
+        ["четы'реста", "štyristo"],
+        ["пятьсо'т", "päťsto"],
+        ["ты'сяча", "tisíc"],
+        ["ско'лько сто'ит?", "koľko to stojí?"],
+        ["э'то сто'ит сто рубле'й", "stojí to sto rubľov"],
+        ["э'то сто'ит пять е'вро", "stojí to päť eur", "е́вро sa neskloňuje"],
+        ["до'рого", "drahé"],
+        ["дёшево", "lacné"],
+        ["де'ньги", "peniaze"],
+        ["мо'жно ка'ртой?", "môžem kartou?"],
+        ["нали'чными", "v hotovosti"]
+      ],
+      text: {
+        lines: [
+          ["— Здра'вствуйте! Ско'лько сто'ит э'та ку'ртка?", "— Dobrý deň! Koľko stojí táto bunda?"],
+          ["— Две ты'сячи пятьсо'т рубле'й.", "— Dvetisícpäťsto rubľov."],
+          ["— Ой, до'рого. А э'та?", "— Oj, to je drahé. A táto?"],
+          ["— Э'та деше'вле: ты'сяча девятьсо'т.", "— Táto je lacnejšia: tisícdeväťsto."],
+          ["— Хорошо', беру'. Мо'жно ка'ртой?", "— Dobre, beriem. Môžem kartou?"],
+          ["— Коне'чно.", "— Samozrejme."]
+        ],
+        q: [
+          { q: "Koľko stojí prvá bunda?", opts: ["2 500 rubľov", "1 900 rubľov", "250 rubľov"], a: 0 },
+          { q: "Ako zaplatí?", opts: ["Kartou", "V hotovosti", "Neplatí"], a: 0 }
+        ]
+      },
+      grammar: {
+        title: "рубль / рубля́ / рубле́й",
+        html: "<p>Rovnaké pravidlo ako pri rokoch (год / го́да / лет):</p><table><tr><td>1, 21, 31…</td><td>рубль</td><td>ты́сяча</td></tr><tr><td>2–4, 22–24…</td><td>рубля́</td><td>ты́сячи</td></tr><tr><td>5–20, 25–30…</td><td>рубле́й</td><td>ты́сяч</td></tr></table><p>Stovky: сто, две́сти, три́ста, четы́реста, пятьсо́т, шестьсо́т, семьсо́т, восемьсо́т, девятьсо́т.</p><p><b>е́вро</b> sa nemení: оди́н е́вро, пять е́вро.</p>",
+        ex: [
+          { q: "два ___", opts: ["рубль", "рубля", "рублей"], a: 1 },
+          { q: "сто ___", opts: ["рубль", "рубля", "рублей"], a: 2 },
+          { q: "пять ___ (tisíc)", opts: ["тысяча", "тысячи", "тысяч"], a: 2 },
+          { q: "девяно́сто = ?", opts: ["90", "900", "19"], a: 0 }
+        ]
+      },
+      write: [
+        ["Koľko to stojí?", ["Ско'лько э'то сто'ит?", "Ско'лько сто'ит?"]],
+        ["To je drahé.", ["Э'то до'рого."]],
+        ["Môžem kartou?", ["Мо'жно ка'ртой?"]],
+        ["Stojí to päť eur.", ["Э'то сто'ит пять е'вро."]],
+        ["tristo", ["три'ста"]]
+      ]
+    },
+    {
+      id: "b4", week: 0, order: 4, title: "Hodiny a čas",
+      goal: "Opýtaš sa, koľko je hodín, a povieš, o koľkej čo robíš.",
+      items: [
+        ["кото'рый час?", "koľko je hodín?"],
+        ["ско'лько вре'мени?", "koľko je hodín? (hovorovo)"],
+        ["сейча'с два часа'", "teraz sú dve hodiny"],
+        ["час", "hodina; jedna hodina"],
+        ["пять часо'в", "päť hodín"],
+        ["мину'та", "minúta"],
+        ["че'тверть", "štvrť"],
+        ["полови'на", "polovica"],
+        ["во ско'лько?", "o koľkej?"],
+        ["в семь часо'в", "o siedmej"],
+        ["в во'семь утра'", "o ôsmej ráno"],
+        ["в шесть ве'чера", "o šiestej večer"],
+        ["ра'но", "skoro, zavčasu"],
+        ["по'здно", "neskoro", "„д“ sa nevyslovuje: [pózna]"],
+        ["я встаю' в семь", "vstávam o siedmej"],
+        ["я опа'здываю", "meškám"]
+      ],
+      text: {
+        lines: [
+          ["Я встаю' в семь часо'в утра'.", "Vstávam o siedmej ráno."],
+          ["В во'семь я за'втракаю, а в де'вять начина'ю рабо'тать.", "O ôsmej raňajkujem a o deviatej začínam pracovať."],
+          ["Обе'д у меня' в час.", "Obed mám o jednej."],
+          ["Ве'чером в шесть я иду' в спортза'л.", "Večer o šiestej idem do posilňovne."],
+          ["Я ложу'сь спать в оди'ннадцать — не о'чень по'здно.", "Spať chodím o jedenástej, nie veľmi neskoro."]
+        ],
+        q: [
+          { q: "Kedy vstáva?", opts: ["O 7:00", "O 8:00", "O 6:00"], a: 0 },
+          { q: "O koľkej má obed?", opts: ["O jednej", "O dvanástej", "O druhej"], a: 0 }
+        ]
+      },
+      grammar: {
+        title: "час / часа́ / часо́в",
+        html: "<table><tr><td>1</td><td>(оди́н) <b>час</b></td></tr><tr><td>2–4</td><td>два <b>часа́</b></td></tr><tr><td>5–12</td><td>пять <b>часо́в</b></td></tr></table><p><b>O koľkej?</b> = <b>Во ско́лько?</b> → <b>в</b> + čas: в два часа́, в де́сять (часо́в).</p><p>Časť dňa sa pridáva v 2. páde: в во́семь <b>утра́</b>, в два <b>дня</b>, в семь <b>ве́чера</b>, в два <b>но́чи</b>.</p><p>Hovorovo sa minúty len pripoja: в семь три́дцать = o 7:30.</p>",
+        ex: [
+          { q: "Сейча́с три ___.", opts: ["час", "часа", "часов"], a: 1 },
+          { q: "в де́сять ___", opts: ["час", "часа", "часов"], a: 2 },
+          { q: "___ ско́лько ты встаёшь?", opts: ["Во", "В", "На"], a: 0 },
+          { q: "в семь ___ (večer)", opts: ["вечера", "вечером", "вечер"], a: 0 }
+        ]
+      },
+      write: [
+        ["Koľko je hodín?", ["Кото'рый час?", "Ско'лько вре'мени?"]],
+        ["Teraz sú tri hodiny.", ["Сейча'с три часа'."]],
+        ["O koľkej?", ["Во ско'лько?"]],
+        ["Vstávam o siedmej.", ["Я встаю' в семь.", "Я встаю' в семь часо'в."]],
+        ["Meškám.", ["Я опа'здываю."]]
+      ]
+    },
+    {
+      id: "b5", week: 0, order: 5, title: "Protiklady na opis",
+      goal: "Najčastejšie opisné prídavné mená v pároch a porovnávanie (väčší, najväčší).",
+      items: [
+        ["большо'й — ма'ленький", "veľký — malý"],
+        ["но'вый — ста'рый", "nový — starý"],
+        ["хоро'ший — плохо'й", "dobrý — zlý"],
+        ["дорого'й — дешёвый", "drahý — lacný", "дорого́й znamená aj „drahý“ v oslovení"],
+        ["тёплый — холо'дный", "teplý — studený"],
+        ["лёгкий — тру'дный", "ľahký — ťažký", "лёгкий: „г“ sa číta ako [ch]: [ľóchkij]"],
+        ["бы'стрый — ме'дленный", "rýchly — pomalý"],
+        ["све'тлый — тёмный", "svetlý — tmavý"],
+        ["чи'стый — гря'зный", "čistý — špinavý"],
+        ["шу'мный — ти'хий", "hlučný — tichý"],
+        ["интере'сный — ску'чный", "zaujímavý — nudný"],
+        ["си'льный — сла'бый", "silný — slabý"],
+        ["бога'тый — бе'дный", "bohatý — chudobný"],
+        ["счастли'вый", "šťastný", "čítaj [ščislívyj]"],
+        ["уста'лый", "unavený"],
+        ["голо'дный", "hladný"]
+      ],
+      text: {
+        lines: [
+          ["Мы живём в ма'ленькой, но о'чень све'тлой кварти'ре.", "Bývame v malom, ale veľmi svetlom byte."],
+          ["Дом ста'рый, зато' ти'хий и чи'стый.", "Dom je starý, ale zato tichý a čistý."],
+          ["Центр го'рода шу'мный и дорого'й.", "Centrum mesta je hlučné a drahé."],
+          ["По-мо'ему, на'ша у'лица — са'мая краси'вая в го'роде.", "Podľa mňa je naša ulica najkrajšia v meste."]
+        ],
+        q: [
+          { q: "Aký je byt?", opts: ["Malý a svetlý", "Veľký a tmavý", "Nový a drahý"], a: 0 },
+          { q: "Aké je centrum mesta?", opts: ["Hlučné a drahé", "Tiché a čisté", "Lacné"], a: 0 }
+        ]
+      },
+      grammar: {
+        title: "Porovnávanie: бо́льше, са́мый",
+        html: "<p><b>2. stupeň</b> (často sa používa ako príslovka): бо́льше (väčší), ме́ньше (menší), лу́чше (lepší), ху́же (horší), тепле́е (teplejší), деше́вле (lacnejší).</p><p><i>Москва́ бо́льше, чем Братисла́ва.</i> = Moskva je väčšia ako Bratislava.</p><p><b>3. stupeň:</b> <b>са́мый</b> + prídavné meno (zhoduje sa v rode): са́мый большо́й го́род, са́мая краси́вая у́лица.</p>",
+        ex: [
+          { q: "Москва́ ___, чем Братисла́ва.", opts: ["больше", "большой", "самый"], a: 0 },
+          { q: "Э́то ___ дорого́й рестора́н. (najdrahšia)", opts: ["самый", "больше", "очень"], a: 0 },
+          { q: "Ле́том ___, чем зимо́й. (teplejšie)", opts: ["теплее", "тёплый", "самый тёплый"], a: 0 },
+          { q: "___ краси́вая у́лица (najkrajšia)", opts: ["Самый", "Самая", "Самое"], a: 1 }
+        ]
+      },
+      write: [
+        ["Byt je malý, ale svetlý.", ["Кварти'ра ма'ленькая, но све'тлая."]],
+        ["Je to veľmi zaujímavé.", ["Э'то о'чень интере'сно."]],
+        ["Moskva je väčšia ako Bratislava.", ["Москва' бо'льше, чем Братисла'ва.", "Москва' бо'льше Братисла'вы."]],
+        ["najkrajšia ulica", ["са'мая краси'вая у'лица"]],
+        ["Som hladný.", ["Я голо'дный.", "Я хочу' есть."]]
+      ]
     }
+  ],
+
+  /* Azbuka: písmeno, výslovnosť pre Slováka, príklad */
+  alphabet: [
+    ["А а", "a", "ма'ма"], ["Б б", "b", "брат"], ["В в", "v", "вода'"], ["Г г", "g (nikdy h!)", "го'род"],
+    ["Д д", "d", "дом"], ["Е е", "je; po spoluhláske zmäkčuje", "есть"], ["Ё ё", "jo, vždy pod prízvukom", "ёлка"],
+    ["Ж ж", "ž (tvrdé)", "жена'"], ["З з", "z", "зима'"], ["И и", "i (zmäkčuje)", "и'мя"], ["Й й", "j", "мой"],
+    ["К к", "k", "кот"], ["Л л", "l (pred a, o, u, y tvrdé ako ł)", "ле'то"], ["М м", "m", "мир"], ["Н н", "n", "нет"],
+    ["О о", "o pod prízvukom, inak [a]", "окно'"], ["П п", "p", "па'па"], ["Р р", "r", "ры'ба"], ["С с", "s", "сын"],
+    ["Т т", "t", "там"], ["У у", "u", "у'тро"], ["Ф ф", "f", "фо'то"], ["Х х", "ch", "хлеб"], ["Ц ц", "c", "центр"],
+    ["Ч ч", "č (vždy mäkké)", "чай"], ["Ш ш", "š (vždy tvrdé)", "шко'ла"], ["Щ щ", "dlhé mäkké š (šč)", "щи"],
+    ["Ъ ъ", "tvrdý znak, oddeľuje slabiky", "подъе'зд"], ["Ы ы", "tvrdé y (jazyk vzadu)", "ты"], ["Ь ь", "mäkký znak, zmäkčí spoluhlásku", "день"],
+    ["Э э", "e (tvrdé)", "э'то"], ["Ю ю", "ju", "юг"], ["Я я", "ja", "я'блоко"]
   ],
 
   /* Falošní priatelia: ru, m = skutočný význam, trap = slovenská pasca, note */

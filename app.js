@@ -38,6 +38,8 @@ const P = {
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   speak: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  note: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
   check: '<path d="m5 12 5 5 9-10"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   kbd: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
@@ -55,8 +57,8 @@ const ic = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="non
 const KEY = 'rustina.v1';
 const DEF = () => ({
   v: 1, created: todayStr(), xp: 0, days: {}, lessons: {}, tests: {}, cards: {}, miss: {},
-  errors: [], journal: [], packs: {}, badges: {},
-  settings: { theme: 'auto', input: 'translit', rate: 0.9, autoplay: true, stress: true, reviewCap: 150 }
+  errors: [], journal: [], packs: {}, badges: {}, notes: {},
+  settings: { theme: 'auto', input: 'translit', rate: 0.9, autoplay: true, stress: true, reviewCap: 150, scale: 1 }
 });
 let S;
 try {
@@ -94,13 +96,14 @@ function sanitizeHTML(html) {
 }
 
 /* ═══════════ content ═══════════ */
-let LESSONS = [], WEEKS = [], ITEMS = {}, FF = [], TIPS = [];
+let LESSONS = [], WEEKS = [], ITEMS = {}, FF = [], TIPS = [], ALPHA = [];
 function buildContent() {
   const base = prep(window.CONTENT);
   WEEKS = base.weeks.map(w => ({ ...w }));
   const lessons = base.lessons.slice();
   FF = base.falseFriends.slice();
   TIPS = base.tips || [];
+  ALPHA = base.alphabet || [];
   for (const raw of Object.values(S.packs)) {
     const p = prep(raw);
     (p.weeks || []).forEach(w => { const i = WEEKS.findIndex(x => x.n === w.n); if (i >= 0) WEEKS[i] = { ...WEEKS[i], ...w }; else WEEKS.push(w); });
@@ -299,27 +302,56 @@ function toast(msg) {
 
 /* ═══════════ session engine ═══════════ */
 let SES = null;
+const SKEY = 'rustina.session';
 const ov = () => $('#ov');
+/* rozrobená relácia sa ukladá po každom kroku → dá sa odložiť a vrátiť sa k nej (aj po zatvorení appky) */
+function persistSes() {
+  if (!SES || !SES.cur || SES.cur.type === 'summary') return;
+  try { const { closing, ...snap } = SES; localStorage.setItem(SKEY, JSON.stringify(snap)); } catch (e) { }
+}
+function savedSes() { try { const s = JSON.parse(localStorage.getItem(SKEY) || 'null'); return s && s.cur && s.kind && FINISH[s.kind] ? s : null; } catch (e) { return null; } }
+function dropSes() { try { localStorage.removeItem(SKEY); } catch (e) { } }
+function sesLabel(s) {
+  if (s.kind === 'learn') { const l = LESSONS.find(x => x.id === s.meta.lessonId); return 'Lekcia: ' + strip(l ? l.title : s.meta.lessonId); }
+  if (s.kind === 'test') return 'Test týždňa ' + s.meta.week;
+  if (s.kind === 'game') { const g = GAMES.find(x => x.id === s.meta.gameId); return 'Hra: ' + (g ? g.t : ''); }
+  return { review: 'Opakovanie', write: 'Písanie' }[s.kind] || 'Relácia';
+}
+const KIND_BLOCK = { learn: 'learn', test: 'learn', review: 'review', write: 'write', game: 'game' };
+function openOv() { ov().hidden = false; document.body.style.overflow = 'hidden'; }
 function runSession(o) {
   if (!o.tasks.length) { toast('Nie je čo precvičovať.'); return; }
-  SES = { kind: o.kind, title: o.title, q: o.tasks.slice(), cur: null, n: 0, c: 0, t: 0, xp: 0, requeue: !!o.requeue, onFinish: o.onFinish, st: {}, osk: S.settings.input === 'osk', closing: false, res: null };
-  ov().hidden = false; document.body.style.overflow = 'hidden';
-  nextTask();
+  SES = { kind: o.kind, meta: o.meta || {}, q: o.tasks.slice(), cur: null, n: 0, c: 0, t: 0, xp: 0, requeue: !!o.requeue, st: {}, hist: [], osk: S.settings.input === 'osk', closing: false, res: null };
+  openOv(); nextTask();
+}
+function resumeSes() {
+  const s = savedSes(); if (!s) return false;
+  SES = Object.assign(s, { closing: false, osk: S.settings.input === 'osk', hist: s.hist || [] });
+  SES.st.spoke = true; openOv(); renderOv(); return true;
 }
 function nextTask() {
   if (!SES) return;
-  if (SES.cur) SES.n++;
+  if (SES.cur) { SES.n++; SES.hist.push({ cur: SES.cur, st: SES.st }); if (SES.hist.length > 40) SES.hist.shift(); }
   SES.cur = SES.q.shift() || null; SES.st = {}; SES.closing = false;
   if (!SES.cur) { finish(); return; }
   renderOv(); ov().scrollTop = 0;
 }
-function finish() {
-  const r = SES.onFinish ? SES.onFinish(SES) : null;
-  SES.res = r || {}; SES.cur = { type: 'summary' }; checkBadges(); save(); renderOv();
-}
-function closeOv() {
+function prevTask() {
+  if (!SES || !SES.hist.length || SES.cur.type === 'summary') return;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const p = SES.hist.pop();
+  SES.q.unshift(SES.cur); SES.cur = p.cur; SES.st = Object.assign(p.st || {}, { spoke: true }); SES.n--; SES.closing = false;
+  renderOv(); ov().scrollTop = 0;
+}
+function finish() {
+  const f = FINISH[SES.kind], r = f ? f(SES) : null;
+  dropSes(); SES.res = r || {}; SES.cur = { type: 'summary' }; checkBadges(); save(); renderOv();
+}
+function closeOv(keep) {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (keep) persistSes(); else dropSes();
   SES = null; ov().hidden = true; ov().innerHTML = ''; document.body.style.overflow = ''; save(); render();
+  if (keep) toast('Odložené. Pokračuješ z úvodnej obrazovky.');
 }
 function requeue(t) { const c = { ...t, again: true }; SES.q.splice(Math.min(3, SES.q.length), 0, c); }
 function score(ok, t, xp) {
@@ -340,12 +372,16 @@ function judge(raw, answers) {
 function renderOv() {
   const t = SES.cur, total = SES.n + SES.q.length + 1;
   const pct = t.type === 'summary' ? 100 : Math.round(SES.n / total * 100);
+  const canBack = SES.hist.length > 0 && t.type !== 'summary';
   ov().innerHTML = `<div class="ovtop"><div class="in">
       <button class="iconbtn" data-a="ovclose" aria-label="Zavrieť">${ic('close')}</button>
+      <button class="iconbtn" data-a="back" aria-label="Späť na predchádzajúci krok" ${canBack ? '' : 'disabled'}>${ic('back')}</button>
       <div class="bar"><i style="width:${pct}%"></i></div>
       <span class="pill">${t.type === 'summary' ? '✓' : (SES.n + 1) + '/' + total}</span></div>
-      ${SES.closing ? `<div class="in confirm" style="margin-top:10px;flex-wrap:wrap"><span class="grow">Ukončiť? ${SES.kind === 'review' ? 'Ohodnotené kartičky ostanú uložené.' : 'Rozpracovaná lekcia sa neuloží.'}</span><button class="btn sm" data-a="ovstay">Pokračovať</button><button class="btn sm primary" data-a="ovquit">Ukončiť</button></div>` : ''}
+      ${SES.closing ? `<div class="in confirm" style="margin-top:10px;flex-direction:column;align-items:stretch;gap:8px"><span><b>Prerušiť?</b> „Odložiť“ si zapamätá presné miesto a neskôr pokračuješ tam, kde si skončil.${SES.kind === 'review' ? ' Ohodnotené kartičky ostávajú uložené v každom prípade.' : ''}</span>
+        <div class="row"><button class="btn sm grow" data-a="ovstay">Pokračovať</button><button class="btn sm primary grow" data-a="ovlater">Odložiť</button><button class="btn sm ghost grow" style="color:var(--bad)" data-a="ovquit">Zahodiť</button></div></div>` : ''}
     </div><div class="ovbody">${RT[t.type](t, SES.st)}</div>`;
+  persistSes();
   // po vykreslení
   const inp = $('#ans');
   if (inp && !SES.st.done) { if (SES.st.val) inp.value = SES.st.val; if (matchMedia('(pointer:fine)').matches || S.settings.input !== 'osk') inp.focus({ preventScroll: true }); onRuInput(inp); }
@@ -379,10 +415,11 @@ RT.mc = (t, st) => {
     return `<button class="opt ${cls}" data-a="mc" data-i="${i}" data-key="${i + 1}" ${st.done ? 'disabled' : ''}><kbd>${i + 1}</kbd><span class="${o.ru ? 'ru' : ''}">${R(o.label)}</span></button>`;
   }).join('');
   const right = t.opts.find(o => o.ok);
+  const long = t.opts.some(o => strip(o.label).length > 22);
   return `${kick(t.kicker || 'Vyber správnu odpoveď')}
   <div class="card prompt">${t.ru ? `<div class="row"><span class="big ru">${R(t.ru)}</span>${spk(t.ru)}</div>` : `<div class="mid ru">${R(t.prompt)}</div>`}${t.sub ? `<div class="muted" style="margin-top:8px">${R(t.sub)}</div>` : ''}</div>
-  <div class="opts">${opts}</div>
-  ${st.done && (!st.ok || t.explain) ? `<div class="fb ${st.ok ? 'ok' : 'bad'}">${st.ok ? 'Správne!' : 'Správne je: <span class="ru">' + R(right.label) + '</span>'}${t.explain ? `<div style="margin-top:6px;color:var(--text)">${R(t.explain)}</div>` : ''}</div>
+  <div class="opts ${long ? 'one' : 'grid'}">${opts}</div>
+  ${st.done ? `${!st.ok || t.explain ? `<div class="fb ${st.ok ? 'ok' : 'bad'}">${st.ok ? 'Správne!' : 'Správne je: <span class="ru">' + R(right.label) + '</span>'}${t.explain ? `<div style="margin-top:6px;color:var(--text)">${R(t.explain)}</div>` : ''}</div>` : ''}
    <div class="actions"><button class="btn primary" data-a="next" data-primary>Ďalej</button></div>` : ''}`;
 };
 
@@ -521,36 +558,42 @@ function lessonTasks(l) {
   sample(its.filter(it => cleanRu(it.ru).length <= 28), 3).forEach(it => t.push(itemType(it, 'Na záver · napíš po rusky')));
   return t;
 }
+/* Ukončenie relácií (podľa druhu, aby sa dali obnoviť aj z uloženého stavu) */
+const FINISH = {
+  learn: s => {
+    const l = LESSONS.find(x => x.id === s.meta.lessonId), repeat = s.meta.repeat;
+    if (l && !repeat && !S.lessons[l.id]) { S.lessons[l.id] = { d: todayStr(), score: s.t ? Math.round(s.c / s.t * 100) : 100 }; addCards(l); addXP(30); }
+    markBlock('learn');
+    const nx = nextStep();
+    return { title: repeat ? 'Lekcia zopakovaná' : 'Lekcia hotová!', msg: repeat ? 'Opakovanie robí majstra.' : `${l ? l.items.length : ''} fráz pribudlo do opakovania. Prvýkrát sa ti ukážu zajtra.${l && l.week > 0 && nx && nx.kind === 'test' ? '<br><b>Ďalší krok: test týždňa.</b>' : ''}` };
+  },
+  test: s => {
+    const w = s.meta.week, p = s.t ? Math.round(s.c / s.t * 100) : 0, pass = p >= 75, prev = S.tests[w] || {};
+    S.tests[w] = { best: Math.max(prev.best || 0, p), passed: !!(prev.passed || pass), d: todayStr() };
+    if (pass && !prev.passed) addXP(50);
+    markBlock('learn');
+    return pass
+      ? { emoji: '🏆', title: `Týždeň ${w} zvládnutý!`, msg: `Skóre ${p} % (na postup treba 75 %). Ďalší týždeň je odomknutý.${!LESSONS.some(l => l.week === w + 1) && w < 12 ? '<br><br><b>Na týždeň ' + (w + 1) + ' zatiaľ nemáš obsah.</b> Choď do Progres → Export pre Clauda a pošli mi ho.' : ''}` }
+      : { emoji: '🌱', title: 'Ešte nie celkom', msg: `Skóre ${p} %, na postup treba 75 %. Zopakuj si slabšie lekcie (Plán) a skús test znova, pokojne aj hneď.` };
+  },
+  review: () => { markBlock('review'); const n = dueCards().length; return { title: 'Opakovanie hotové', msg: n ? `Ešte čaká ${n} kartičiek. Môžeš pokračovať neskôr.` : 'Všetko zopakované. Ďalšie kartičky sa naplánujú samy.' }; },
+  write: () => { markBlock('write'); return { title: 'Písanie hotové', msg: 'Písanie je najrýchlejšia cesta k aktívnej slovnej zásobe.' }; },
+  game: s => { markBlock('game'); const g = GAMES.find(x => x.id === s.meta.gameId); return { emoji: '🎮', title: (g ? g.t : 'Hra') + ' – hotovo', msg: 'Krátka hra denne udrží slovíčka čerstvé.' }; }
+};
 function startLesson(l) {
-  const repeat = !!S.lessons[l.id];
-  runSession({
-    kind: 'learn', tasks: lessonTasks(l), requeue: true,
-    onFinish: s => {
-      if (!repeat) { S.lessons[l.id] = { d: todayStr(), score: s.t ? Math.round(s.c / s.t * 100) : 100 }; addCards(l); addXP(30); }
-      markBlock('learn');
-      const nx = nextStep();
-      return { title: repeat ? 'Lekcia zopakovaná' : 'Lekcia hotová!', msg: repeat ? 'Opakovanie robí majstra.' : `${l.items.length} fráz pribudlo do opakovania. Prvýkrát sa ti ukážu zajtra.${nx && nx.kind === 'test' ? '<br><b>Ďalší krok: test týždňa.</b>' : ''}` };
-    }
-  });
+  const sv = savedSes();
+  if (sv && sv.kind === 'learn' && sv.meta.lessonId === l.id) { resumeSes(); return; }
+  runSession({ kind: 'learn', meta: { lessonId: l.id, repeat: !!S.lessons[l.id] }, tasks: lessonTasks(l), requeue: true });
 }
 function startTest(w) {
+  const sv = savedSes();
+  if (sv && sv.kind === 'test' && sv.meta.week === w) { resumeSes(); return; }
   const its = shuffle(Object.values(ITEMS).filter(i => i.week === w));
   const typeable = its.filter(i => cleanRu(i.ru).length <= 24);
   const typed = typeable.slice(0, 5), rest = its.filter(i => !typed.includes(i)).slice(0, 7);
   const ex = LESSONS.filter(l => l.week === w && l.grammar).flatMap(l => l.grammar.ex || []);
   const tasks = shuffle([...rest.map((it, i) => itemMC(it, i % 2 ? 'p' : 'r')), ...typed.map(it => itemType(it, 'Test · napíš po rusky')), ...sample(ex, 3).map(exMC)]);
-  runSession({
-    kind: 'test', tasks, requeue: false,
-    onFinish: s => {
-      const p = s.t ? Math.round(s.c / s.t * 100) : 0, pass = p >= 75, prev = S.tests[w] || {};
-      S.tests[w] = { best: Math.max(prev.best || 0, p), passed: !!(prev.passed || pass), d: todayStr() };
-      if (pass && !prev.passed) addXP(50);
-      markBlock('learn');
-      return pass
-        ? { emoji: '🏆', title: `Týždeň ${w} zvládnutý!`, msg: `Skóre ${p} % (na postup treba 75 %). Ďalší týždeň je odomknutý.${!LESSONS.some(l => l.week === w + 1) && w < 12 ? '<br><br><b>Na týždeň ' + (w + 1) + ' zatiaľ nemáš obsah.</b> Choď do Progres → Export pre Clauda a pošli mi ho.' : ''}` }
-        : { emoji: '🌱', title: 'Ešte nie celkom', msg: `Skóre ${p} %, na postup treba 75 %. Zopakuj si slabšie lekcie (Plán) a skús test znova, pokojne aj hneď.` };
-    }
-  });
+  runSession({ kind: 'test', meta: { week: w }, tasks, requeue: false });
 }
 function startReview() {
   const ids = shuffle(dueCards().slice(0, S.settings.reviewCap));
@@ -558,7 +601,7 @@ function startReview() {
     const [iid, dir] = cid.split('|'), it = ITEMS[iid];
     return dir === 'r' ? { type: 'srsR', cid, item: it } : { ...itemType(it, 'Opakovanie · napíš po rusky'), srs: true, cid };
   });
-  runSession({ kind: 'review', tasks, onFinish: s => { markBlock('review'); const n = dueCards().length; return { title: 'Opakovanie hotové', msg: n ? `Ešte čaká ${n} kartičiek. Môžeš pokračovať neskôr.` : 'Všetko zopakované. Ďalšie kartičky sa naplánujú samy.' }; } });
+  runSession({ kind: 'review', tasks });
 }
 function weightedPick(pool, n) {
   const out = []; pool = pool.slice();
@@ -586,7 +629,7 @@ function startWrite() {
   }
   const w = WEEKS.find(x => x.n === Math.min(currentWeek(), Math.max(...ls.map(l => l.week)))) || {};
   tasks.push({ type: 'free', prompt: w.free || 'Napíš 3–5 viet o svojom dnešnom dni.', hints: w.hints || '' });
-  runSession({ kind: 'write', tasks, requeue: false, onFinish: () => { markBlock('write'); return { title: 'Písanie hotové', msg: 'Písanie je najrýchlejšia cesta k aktívnej slovnej zásobe.' }; } });
+  runSession({ kind: 'write', tasks, requeue: false });
 }
 
 /* games */
@@ -630,20 +673,24 @@ function startGame(id) {
       return { type: 'mc', kicker: 'Falošný priateľ? Čo to znamená?', ru: f.ru, opts: shuffle(opts.map(o => ({ label: o, ok: o === f.m }))), explain: f.note, say: f.ru };
     });
   }
-  const g = GAMES.find(x => x.id === id);
-  runSession({ kind: 'game', tasks, requeue: false, onFinish: () => { markBlock('game'); return { emoji: '🎮', title: g.t + ' – hotovo', msg: 'Krátka hra denne udrží slovíčka čerstvé.' }; } });
+  runSession({ kind: 'game', meta: { gameId: id }, tasks, requeue: false });
 }
 
 /* ═══════════ actions ═══════════ */
-let TAB = 'home', CONF = null, PEND = null, EXPORT = null, DICTQ = '';
+let TAB = 'home', CONF = null, PEND = null, EXPORT = null, DICTQ = '', noteT;
 const ACT = {
   tab: el => { TAB = el.dataset.t; CONF = null; EXPORT = null; render(); window.scrollTo(0, 0); },
   say: el => speak(el.dataset.t),
   sayslow: el => speak(el.dataset.t, { rate: Math.max(0.5, S.settings.rate - 0.3) }),
   next: () => nextTask(),
-  ovclose: () => { if (!SES || SES.cur.type === 'summary') return closeOv(); SES.closing = true; renderOv(); },
+  ovclose: () => { if (!SES || SES.cur.type === 'summary') return closeOv(false); SES.closing = !SES.closing; renderOv(); },
   ovstay: () => { SES.closing = false; renderOv(); },
-  ovquit: () => closeOv(),
+  ovquit: () => closeOv(false),
+  ovlater: () => closeOv(true),
+  back: () => prevTask(),
+  sesresume: () => resumeSes(),
+  sesdrop: () => { dropSes(); render(); toast('Rozrobená relácia zahodená.'); },
+  bookAll: () => { const ds = [...document.querySelectorAll('details.bk')], open = !ds.every(d => d.open); ds.forEach(d => { d.open = open; }); },
   mc: el => {
     const t = SES.cur, st = SES.st; if (st.done) return;
     const i = +el.dataset.i, ok = t.opts[i].ok; st.done = true; st.pick = i; st.ok = ok;
@@ -708,7 +755,8 @@ const ACT = {
     if (st.ok) setTimeout(() => { if (SES && SES.st === st) nextTask(); }, 900);
   },
   blk: el => {
-    const k = el.dataset.k;
+    const k = el.dataset.k, sv = savedSes();
+    if (sv && KIND_BLOCK[sv.kind] === k && sv.kind !== 'game') return resumeSes();
     if (k === 'review') {
       if (!Object.keys(S.cards).length) return toast('Opakovanie začne po prvej lekcii.');
       if (!dueCards().length) { markBlock('review'); toast('Dnes nič na opakovanie. Blok je splnený ✓'); return render(); }
@@ -718,12 +766,12 @@ const ACT = {
     if (k === 'write') return startWrite();
     if (k === 'game') { TAB = 'games'; render(); window.scrollTo(0, 0); }
   },
-  lesson: el => { const l = LESSONS.find(x => x.id === el.dataset.id); if (l && (S.lessons[l.id] || isUnlocked(l.id))) startLesson(l); },
+  lesson: el => { const l = LESSONS.find(x => x.id === el.dataset.id); if (l && (S.lessons[l.id] || l.week === 0 || isUnlocked(l.id))) startLesson(l); },
   test: el => { const w = +el.dataset.w; if (isUnlocked('test-' + w)) startTest(w); },
   game: el => { const g = GAMES.find(x => x.id === el.dataset.id); if (!g.ok()) return toast(g.need); startGame(g.id); },
   set: el => {
     const k = el.dataset.k; let v = el.dataset.v;
-    if (el.type === 'checkbox') v = el.checked; else if (el.type === 'range' || el.tagName === 'SELECT') v = +el.value;
+    if (el.type === 'checkbox') v = el.checked; else if (el.type === 'range' || el.tagName === 'SELECT') v = +el.value; else if (k === 'scale') v = +v;
     S.settings[k] = v; save(); applyTheme(); if (k !== 'rate') render();
   },
   testvoice: () => speak('Приве́т! Как дела́? Я говорю́ по-ру́сски.'),
@@ -763,11 +811,17 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'dictq') { DICTQ = e.target.value; const d = $('#dictlist'); if (d) d.innerHTML = dictList(); }
+  if (e.target.dataset && e.target.dataset.note) {
+    const id = e.target.dataset.note, v = e.target.value;
+    if (v.trim()) S.notes[id] = v; else delete S.notes[id];
+    clearTimeout(noteT); noteT = setTimeout(save, 400);
+  }
 });
 document.addEventListener('keydown', e => {
   if (!SES || !SES.cur) return;
   const tag = e.target.tagName, inField = tag === 'INPUT' || tag === 'TEXTAREA';
   if (e.key === 'Escape') { ACT.ovclose(); return; }
+  if (e.key === 'ArrowLeft' && !inField) { prevTask(); return; }
   if (e.key === 'Enter' && tag !== 'TEXTAREA') {
     e.preventDefault();
     if (SES.cur.type === 'type' && !SES.st.done) { ACT.check(); return; }
@@ -842,6 +896,7 @@ function claudeExport() {
 function applyTheme() {
   const t = S.settings.theme, r = document.documentElement;
   if (t === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+  r.style.fontSize = (16 * (S.settings.scale || 1)) + 'px';
 }
 function ring(d) {
   const ks = ['review', 'learn', 'write', 'game'], cs = ['--c-review', '--c-learn', '--c-write', '--c-game'];
@@ -851,7 +906,7 @@ function ring(d) {
 function vHome() {
   const d = dayGet(), due = dueCards().length, nx = nextStep(), st = streak(), L = lvl();
   const hasCards = Object.keys(S.cards).length > 0, hasDone = doneLessons().length > 0;
-  const doneN = ['review', 'learn', 'write', 'game'].filter(k => d.b[k]).length;
+  const doneN = ['review', 'learn', 'write', 'game'].filter(k => d.b[k]).length, sv = savedSes();
   const h = new Date().getHours(), greet = h < 11 ? 'До́брое у́тро!' : h < 18 ? 'До́брый день!' : 'До́брый ве́чер!';
   const w = currentWeek(), W = WEEKS.find(x => x.n === w) || { title: '' };
   const wl = LESSONS.filter(l => l.week === w), wDone = wl.filter(l => S.lessons[l.id]).length + (S.tests[w] && S.tests[w].passed ? 1 : 0);
@@ -864,6 +919,8 @@ function vHome() {
   const tip = TIPS[(dayNum(todayStr())) % TIPS.length] || '';
   return `<div class="top"><div class="grow"><h1 class="ru">${R(greet)}</h1><div class="muted small">${new Date().toLocaleDateString('sk-SK', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
     <span class="pill" title="Séria dní" style="color:var(--warn)">${ic('flame')}${st}</span><span class="pill" title="Úroveň">${ic('star')}${L.n}</span></div>
+  ${sv ? `<div class="card resume"><div class="row"><span class="bi">${ic('play')}</span><div class="grow"><div class="small muted">Rozrobené · krok ${sv.n + 1} z ${sv.n + sv.q.length + 1}</div><b>${esc(sesLabel(sv))}</b></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm ghost" data-a="sesdrop">Zahodiť</button><button class="btn sm primary grow" data-a="sesresume">Pokračovať, kde som skončil</button></div></div>` : ''}
   ${!hasDone ? `<div class="card" style="margin-bottom:14px;background:var(--accent-soft);border-color:transparent"><h3>Vitaj! 👋</h3><p class="small" style="margin:0">Každý deň máš <b>4 krátke bloky</b>, ktoré si rozlož podľa seba (ráno, cez obed, večer). Na udržanie série stačia <b>2 bloky denne</b>. Začni blokom <b>Nová látka</b>.</p></div>` : ''}
   <div class="card today"><div class="ring">${ring(d)}<div class="lbl">${doneN}/4<small>blokov</small></div></div>
     <div><h3>Dnešný plán</h3><p class="muted small" style="margin:0 0 8px">${doneN >= 4 ? 'Plný deň, skvelá práca! 🎉' : doneN >= 2 ? 'Séria je na dnes zachránená ✓' : `Ešte ${2 - doneN} ${2 - doneN === 1 ? 'blok' : 'bloky'} na udržanie série.`}</p>
@@ -875,18 +932,21 @@ function vHome() {
   ${voicesChecked && !canSpeak() ? `<div class="card" style="margin-top:14px;border-color:var(--warn)"><b>Ruský hlas nie je dostupný</b><p class="small muted" style="margin:4px 0 0">Výslovnosť a diktáty potrebujú ruský hlas. Návod nájdeš v časti <a href="#" data-a="tab" data-t="settings">Viac</a>.</p></div>` : ''}
   <div class="tip">${ic('bulb')}<div class="small">${R(tip)}</div></div>`;
 }
+function lessonRow(l) {
+  const done = !!S.lessons[l.id], un = l.week === 0 || isUnlocked(l.id), sv = savedSes(), half = sv && sv.kind === 'learn' && sv.meta.lessonId === l.id;
+  return `<div class="lrow"><span class="st ${done ? 'ok' : ''}">${done ? ic('check') : l.order}</span><div class="grow"><b>${R(l.title)}</b><div class="small muted">${R(l.goal || '')}</div></div>
+    ${half ? `<button class="btn sm primary" data-a="lesson" data-id="${l.id}">Pokračovať</button>` : done ? `<button class="btn sm ghost" data-a="lesson" data-id="${l.id}">Zopakovať</button>` : un ? `<button class="btn sm primary" data-a="lesson" data-id="${l.id}">Začať</button>` : `<span class="muted">${ic('lock')}</span>`}</div>`;
+}
 function vPlan() {
-  const cw = currentWeek();
+  const cw = currentWeek(), bl = LESSONS.filter(l => l.week === 0);
   return `<h1>Plán na 12 týždňov</h1><p class="muted" style="margin-top:6px">Cieľ: komunikačné A2. Každý týždeň tvoria 4 lekcie a test (postup od 75 %). Lekcie sa odomykajú postupne.</p>
-  <div class="stack" style="margin-top:16px">${WEEKS.map(w => {
+  ${bl.length ? `<details class="card week" style="margin-top:16px"><summary><span class="wn" style="background:var(--warn-soft);color:var(--warn)">★</span><div class="grow"><b>Bonus: základné okruhy</b><div class="small muted">dni, mesiace, čísla, hodiny, protiklady · kedykoľvek, mimo poradia</div></div><span class="small muted">${bl.filter(l => S.lessons[l.id]).length}/${bl.length}</span></summary>
+    <div class="body">${bl.map(lessonRow).join('')}</div></details>` : ''}
+  <div class="stack" style="margin-top:12px">${WEEKS.map(w => {
     const ls = LESSONS.filter(l => l.week === w.n), passed = S.tests[w.n] && S.tests[w.n].passed;
     const dn = ls.filter(l => S.lessons[l.id]).length + (passed ? 1 : 0);
     const cls = passed ? 'done' : w.n === cw ? 'cur' : '';
-    const rows = ls.map(l => {
-      const done = !!S.lessons[l.id], un = isUnlocked(l.id);
-      return `<div class="lrow"><span class="st ${done ? 'ok' : ''}">${done ? ic('check') : l.order}</span><div class="grow"><b>${R(l.title)}</b><div class="small muted">${R(l.goal || '')}</div></div>
-        ${done ? `<button class="btn sm ghost" data-a="lesson" data-id="${l.id}">Zopakovať</button>` : un ? `<button class="btn sm primary" data-a="lesson" data-id="${l.id}">Začať</button>` : `<span class="muted">${ic('lock')}</span>`}</div>`;
-    }).join('');
+    const rows = ls.map(lessonRow).join('');
     const tUn = isUnlocked('test-' + w.n), tr = S.tests[w.n];
     const test = ls.length ? `<div class="lrow"><span class="st ${passed ? 'ok' : ''}">${passed ? ic('check') : 'T'}</span><div class="grow"><b>Test týždňa</b><div class="small muted">${tr ? 'Najlepšie: ' + tr.best + ' %' : '15 otázok · postup od 75 %'}</div></div>
       ${tUn ? `<button class="btn sm ${passed ? 'ghost' : 'primary'}" data-a="test" data-w="${w.n}">${passed ? 'Znova' : 'Spustiť'}</button>` : `<span class="muted">${ic('lock')}</span>`}</div>` : '';
@@ -894,6 +954,33 @@ function vPlan() {
       <span class="small muted">${ls.length ? `${dn}/${ls.length + 1}` : ic('lock')}</span></summary>
       <div class="body"><p class="small muted" style="margin:0 0 6px">Gramatika: ${R(w.grammar || '')}</p>${ls.length ? rows + test : `<div class="lrow"><span class="small muted">Obsah príde v balíku na mieru. Po dokončení predchádzajúceho týždňa pošli Claudovi export (Progres → Export pre Clauda).</span></div>`}</div></details>`;
   }).join('')}</div>`;
+}
+function bookLesson(l) {
+  const done = !!S.lessons[l.id], its = lessonItems(l), note = S.notes[l.id] || '';
+  return `<details class="card bk" id="bk-${l.id}"><summary><span class="st ${done ? 'ok' : ''}">${done ? ic('check') : (l.week === 0 ? '★' : l.order)}</span>
+    <div class="grow"><b>${R(l.title)}</b><div class="small muted">${R(l.goal || '')}</div></div>${note ? `<span class="muted" title="Máš poznámky">${ic('note')}</span>` : ''}</summary>
+   <div class="bkbody">
+    <h3>Slovná zásoba <span class="muted small">(${its.length})</span></h3>
+    <div class="tblwrap"><table class="voc">${its.map(it => `<tr><td style="width:44px"><button class="iconbtn sm" data-a="say" data-t="${esc(it.ru)}" aria-label="Prehrať">${ic('speak')}</button></td><td class="ru"><b>${R(it.ru)}</b></td><td>${R(it.sk)}${it.note ? `<div class="vnote">${R(it.note)}</div>` : ''}</td></tr>`).join('')}</table></div>
+    ${l.text && l.text.lines ? `<h3>Text</h3><div class="bktext">${l.text.lines.map(x => `<p><span class="ru">${R(x[0])}</span> <button class="iconbtn sm" data-a="say" data-t="${esc(x[0])}" aria-label="Prehrať">${ic('speak')}</button><span class="tr">${R(x[1])}</span></p>`).join('')}</div>` : ''}
+    ${l.grammar ? `<h3>Gramatika: ${R(l.grammar.title)}</h3><div class="gram ru"><div class="tblwrap">${S.settings.stress ? l.grammar.html : strip(l.grammar.html)}</div></div>` : ''}
+    ${l.write && l.write.length ? `<h3>Modelové vety</h3><ul class="list">${l.write.map(w => `<li><div class="grow"><div class="small muted">${R(w[0])}</div><b class="ru">${R(w[1][0])}</b></div><button class="iconbtn sm" data-a="say" data-t="${esc(w[1][0])}">${ic('speak')}</button></li>`).join('')}</ul>` : ''}
+    <h3>Moje poznámky</h3>
+    <textarea class="notein" data-note="${l.id}" placeholder="Sem si píš vlastné poznámky, mnemotechniky, otázky…">${esc(note)}</textarea>
+    <div class="row" style="margin-top:10px">${done || l.week === 0 || isUnlocked(l.id) ? `<button class="btn sm primary" data-a="lesson" data-id="${l.id}">${done ? 'Precvičiť znova' : 'Spustiť lekciu'}</button>` : `<span class="small muted">${ic('lock')} Lekcia sa v appke odomkne postupne, čítať ju môžeš už teraz.</span>`}</div>
+   </div></details>`;
+}
+function vBook() {
+  const groups = [...WEEKS.filter(w => LESSONS.some(l => l.week === w.n)).map(w => ({ id: 'w' + w.n, label: 'Týždeň ' + w.n, title: w.title, ls: LESSONS.filter(l => l.week === w.n) })),
+    { id: 'bonus', label: 'Bonus', title: 'Základné okruhy', ls: LESSONS.filter(l => l.week === 0) }].filter(g => g.ls.length);
+  return `<div class="row"><h1 class="grow">Učebnica</h1><button class="btn sm" data-a="bookAll">Rozbaliť / zbaliť</button></div>
+  <p class="muted" style="margin-top:6px">Celý kurz na jednom mieste: slovíčka s výslovnosťou, texty, gramatika a modelové vety. Ku každej lekcii si môžeš písať vlastné poznámky, ukladajú sa automaticky.</p>
+  <div class="chips">${groups.map(g => `<a class="chip" href="#bk-${g.id}">${g.label}</a>`).join('')}<a class="chip" href="#bk-azbuka">Azbuka</a><a class="chip" href="#bk-ff">Falošní priatelia</a><a class="chip" href="#bk-tipy">Ako sa učiť</a></div>
+  ${groups.map(g => `<section id="bk-${g.id}" class="bksec"><h2>${g.label} · ${esc(g.title)}</h2><div class="stack">${g.ls.map(bookLesson).join('')}</div></section>`).join('')}
+  <section id="bk-azbuka" class="bksec"><h2>Príloha · Azbuka a výslovnosť</h2><div class="card"><div class="tblwrap"><table class="voc">${ALPHA.map(a => `<tr><td class="ru" style="font-size:1.3rem;white-space:nowrap"><b>${esc(a[0])}</b></td><td>${R(a[1])}</td><td class="ru">${R(a[2])}</td><td style="width:44px"><button class="iconbtn sm" data-a="say" data-t="${esc(a[2])}">${ic('speak')}</button></td></tr>`).join('')}</table></div>
+   <p class="small muted" style="margin:10px 0 0"><b>Akanie:</b> nepriezvučné О → [a]. <b>Ikanie:</b> nepriezvučné Е, Я → [i]. <b>Г</b> v koncovkách -его/-ого sa číta [v]. Znelé spoluhlásky na konci slova sa vyslovujú neznelo (хлеб [chlep]), rovnako ako v slovenčine.</p></div></section>
+  <section id="bk-ff" class="bksec"><h2>Príloha · Falošní priatelia</h2><div class="card"><div class="tblwrap"><table class="voc"><tr><th>po rusky</th><th>znamená</th><th>pozor</th></tr>${FF.filter(f => !f.same).map(f => `<tr><td class="ru"><b>${R(f.ru)}</b></td><td>${R(f.m)}</td><td class="small muted">nie „${R(f.trap)}“ · ${R(f.note)}</td></tr>`).join('')}</table></div></div></section>
+  <section id="bk-tipy" class="bksec"><h2>Príloha · Ako sa učiť efektívne</h2><div class="card"><ul class="list">${TIPS.map(t => `<li>${ic('bulb')}<span>${R(t)}</span></li>`).join('')}</ul></div></section>`;
 }
 function vGames() {
   const d = dayGet();
@@ -954,9 +1041,10 @@ function vProgress() {
 }
 function vSettings() {
   const s = S.settings;
-  const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${s[k] === v ? 'on' : ''}" data-a="set" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(s[k]) === String(v) ? 'on' : ''}" data-a="set" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
   return `<h1>Nastavenia</h1>
   <div class="card" style="margin-top:16px">
+   <div class="set"><b>Veľkosť písma a tlačidiel</b>${seg('scale', [[1, 'Normálna'], [1.12, 'Väčšia'], [1.25, 'Veľká'], [1.4, 'Najväčšia']])}<div class="small muted">Zväčší celú appku. Pomôže na telefóne. Prstami sa dá aj priblížiť.</div></div>
    <div class="set"><b>Téma</b>${seg('theme', [['auto', 'Systém'], ['light', 'Svetlá'], ['dark', 'Tmavá']])}</div>
    <div class="set"><b>Písanie po rusky</b>${seg('input', [['translit', 'Prepis'], ['osk', 'Klávesnica'], ['system', 'Systémová']])}
     <div class="small muted">${s.input === 'translit' ? 'Píšeš latinkou a appka to prevádza: <span class="ru">privet → привет, ja/ya → я, ju → ю, jo → ё, zh/ž → ж, ch/č → ч, sh/š → ш, shch/šč → щ, c → ц, y → ы, h/x → х, \' → ь, # → ъ, ä/é → э</span>. Na mobile sa slovo prevedie po medzere a pod políčkom vidíš náhľad.'
@@ -974,10 +1062,10 @@ function vSettings() {
    ${CONF === 'reset' ? `<div class="confirm"><b>Naozaj vymazať všetko?</b><p class="small" style="margin:4px 0 8px">Lekcie, kartičky, XP aj denník. Toto sa nedá vrátiť (ak nemáš zálohu).</p><div class="row"><button class="btn sm" data-a="confNo">Zrušiť</button><button class="btn sm primary" style="background:var(--bad)" data-a="confYes">Vymazať</button></div></div>` : ''}</div>
   <p class="small muted" style="margin-top:20px;text-align:center">Ruština A2 · v1 · metódy: rozložené opakovanie (SM-2), aktívne vybavovanie, frázy, zrozumiteľné čítanie, striedanie tém</p>`;
 }
-const TABS = [['home', 'home', 'Dnes'], ['plan', 'map', 'Plán'], ['games', 'dice', 'Hry'], ['progress', 'chart', 'Progres'], ['settings', 'sliders', 'Viac']];
+const TABS = [['home', 'home', 'Dnes'], ['plan', 'map', 'Plán'], ['book', 'book', 'Učebnica'], ['progress', 'chart', 'Progres'], ['settings', 'sliders', 'Viac']];
 function render() {
   $('#tabs').innerHTML = TABS.map(([k, i, l]) => `<button class="${TAB === k ? 'on' : ''}" data-a="tab" data-t="${k}">${ic(i)}${l}</button>`).join('');
-  const v = { home: vHome, plan: vPlan, games: vGames, progress: vProgress, settings: vSettings }[TAB];
+  const v = { home: vHome, plan: vPlan, book: vBook, games: vGames, progress: vProgress, settings: vSettings }[TAB];
   $('#view').innerHTML = v();
 }
 
