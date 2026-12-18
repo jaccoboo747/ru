@@ -70,6 +70,29 @@ function save() {
   catch (e) { if (!saveWarned) { saveWarned = true; toast('Progres sa nedá uložiť v prehliadači. Urob si zálohu (Progres → Záloha).'); } }
 }
 
+/* ═══════════ HTML sanitizer (gramatika z balíkov) ═══════════
+   Povolené sú len formátovacie značky, všetky atribúty sa odstránia. */
+const SAFE_TAGS = new Set(['P', 'B', 'I', 'STRONG', 'EM', 'BR', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'OL', 'UL', 'LI', 'SPAN', 'DIV', 'SMALL', 'SUP', 'SUB', 'U']);
+function sanitizeHTML(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html || '');
+  const walk = node => {
+    [...node.childNodes].forEach(ch => {
+      if (ch.nodeType === 3) return;
+      if (ch.nodeType !== 1 || !SAFE_TAGS.has(ch.tagName)) {
+        // nebezpečné značky (script, style, iframe, img…) zahodíme celé, neznáme nahradíme ich textom
+        if (ch.nodeType === 1 && !/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|SVG|MATH|LINK|META|IMG|VIDEO|AUDIO|FORM|INPUT|BUTTON|TEXTAREA|SELECT)$/.test(ch.tagName)) ch.replaceWith(document.createTextNode(ch.textContent));
+        else ch.remove();
+        return;
+      }
+      [...ch.attributes].forEach(a => ch.removeAttribute(a.name));
+      walk(ch);
+    });
+  };
+  walk(tpl.content);
+  return tpl.innerHTML;
+}
+
 /* ═══════════ content ═══════════ */
 let LESSONS = [], WEEKS = [], ITEMS = {}, FF = [], TIPS = [];
 function buildContent() {
@@ -86,6 +109,7 @@ function buildContent() {
   }
   WEEKS.sort((a, b) => a.n - b.n);
   lessons.sort((a, b) => a.week - b.week || (a.order || 0) - (b.order || 0));
+  lessons.forEach(l => { if (l.grammar && l.grammar.html) l.grammar = { ...l.grammar, html: sanitizeHTML(l.grammar.html) }; });
   LESSONS = lessons; ITEMS = {};
   lessons.forEach(l => (l.items || []).forEach((it, i) => {
     const id = l.id + ':' + i;
