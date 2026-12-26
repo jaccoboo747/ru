@@ -231,6 +231,16 @@ nav.tabs button.on{color:var(--accent)}
 .resume{margin-bottom:14px;border-color:var(--accent)}
 .resume .bi{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent);flex:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+button.chip{border:0;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:38px}
+.chip.on{background:var(--accent-soft);color:var(--accent)}
+.chip .ic{width:16px;height:16px}
+.longread{margin:14px 0 18px}
+.lp{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.lp>p{flex:1 1 calc(100% - 52px);min-width:0;margin:0;font-size:1.13rem;line-height:1.75}
+.lp>p.lpt{order:3;flex-basis:100%;font-size:.93rem;line-height:1.55;color:var(--muted)}
+.ls{cursor:pointer;border-radius:6px}.ls.dlg{display:block}.ls.on{background:var(--accent-soft)}
+.lt{display:block;margin:4px 0 8px;padding:4px 0 4px 10px;border-left:3px solid var(--accent);font-size:.93rem;line-height:1.5;color:var(--muted)}
+.gloss{margin-bottom:14px}.gloss summary{cursor:pointer}
 .chip{padding:7px 12px;border-radius:999px;background:var(--surface2);color:var(--text);text-decoration:none;font-size:.85rem;font-weight:600}
 .bksec{scroll-margin-top:16px}
 .bk{padding:0;overflow:hidden;scroll-margin-top:16px}
@@ -257,6 +267,8 @@ pre.exp{white-space:pre-wrap;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,mo
 <nav class="tabs"><div class="in" id="tabs"></div></nav>
 <div id="ov" hidden></div>
 <script src="content.js"></script>
+<script src="plan.js"></script>
+<script src="readings.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

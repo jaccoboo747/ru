@@ -1,6 +1,6 @@
 # Ruština A2: appka
 
-Offline webová appka (HTML + JS, bez inštalácie a bez závislostí) na 12-týždňový plán ruštiny do úrovne A2.
+Offline webová appka (HTML + JS, bez inštalácie a bez závislostí) na 11-týždňový plán ruštiny do úrovne A2.
 
 ## Spustenie
 - **Počítač:** dvojklik na `index.html`. Odporúčam Chrome alebo Edge, ktoré majú dobrý ruský hlas.
@@ -23,7 +23,8 @@ Po zmene súborov zvýš `VERSION` v `sw.js`, aby si telefóny stiahli novú ver
 | Opakovanie | Rozložené opakovanie (SM-2), oba smery: RU→SK rozpoznanie, SK→RU aktívne vybavenie s písaním |
 | Nová látka | Frázy po 4 (počúvaj a zopakuj nahlas) → hneď kvíz → mini-text (zrozumiteľný vstup) → gramatika ako vzor → písanie |
 | Písanie | Preklady viet, diktát (TTS), voľné písanie do denníka (na opravu Claudom) |
-| Hry | Spájanie na čas, skladanie viet, lovec prízvuku, falošní priatelia |
+| Hry | Spájanie na čas, skladanie viet, lovec prízvuku, falošní priatelia, číselný tréner, pravopis |
+| Čitáreň | 8 dlhších textov (170–290 slov, A2 → B1−): preklad po vetách, slovníček, otázky, prerozprávanie. Počíta sa ako blok *Hra alebo čítanie* |
 
 Séria dní: stačia 2 zo 4 blokov denne. Týždenný test: postup od 75 %.
 
@@ -31,7 +32,7 @@ Séria dní: stačia 2 zo 4 blokov denne. Týždenný test: postup od 75 %.
 
 **Relácie** sa ukladajú po každom kroku. Cez ✕ → *Odložiť* (alebo po zatvorení appky) sa neskôr pokračuje presne na tom istom mieste. Šípka ‹ (alebo ← na klávesnici) vráti o krok späť.
 
-**Bonusové lekcie** (`week: 0`) sú dostupné kedykoľvek mimo poradia: dni, mesiace, čísla do 1000, hodiny, protiklady.
+**Voliteľné lekcie** (`week: 0`) sú dostupné kedykoľvek mimo poradia. Patria sem všetky lekcie z `content.js`, ktoré plán v `plan.js` nezaraďuje do týždňa.
 
 ## Cyklus s Claudom
 1. *Progres → Export pre Clauda* → Kopírovať → vložiť do chatu.
@@ -55,9 +56,16 @@ Séria dní: stačia 2 zo 4 blokov denne. Týždenný test: postup od 75 %.
                  "ex": [{ "q": "Я живу́ в ___.", "sk": "voliteľný preklad", "opts": ["…", "…"], "a": 1 }] },
     "write": [["Toto je môj byt.", ["Э'то моя' кварти'ра."]]]
   }],
-  "falseFriends": [{ "ru": "…", "m": "význam", "trap": "slovenská pasca", "note": "…" }]
+  "falseFriends": [{ "ru": "…", "m": "význam", "trap": "slovenská pasca", "note": "…" }],
+  "readings": [{ "id": "rd9", "level": "A2+", "title": "…", "sk": "…", "focus": "…",
+                 "items": [["сло'во", "preklad"]],
+                 "paras": [[["Ве'та 1.", "Preklad 1."], ["Ве'та 2.", "Preklad 2."]]],
+                 "q": [{ "q": "Otázka?", "opts": ["správna", "zlá", "zlá"], "a": 0 }],
+                 "retell": "Zadanie prerozprávania" }]
 }
 ```
+- Čísla týždňov (`n`, `week`) sa vzťahujú na 11-týždňový plán v `plan.js`. Týždne 1–4 majú obsah, 5–11 sa dopĺňajú balíkmi.
+- Balík môže obsahovať aj iba `readings`. Ich `id` sa nesmie zhodovať s id lekcie.
 - Prízvuk sa píše **apostrofom za prízvučnou samohláskou** (`приве'т`). Ё sa neoznačuje.
 - Kartičky sú naviazané na `lessonId:index` položky. Do existujúcej lekcie preto položky **iba pridávaj na koniec**, nemeň ich poradie.
 - Lekcia s rovnakým `id` nahradí staršiu verziu. Týždne sa zlúčia podľa `n`. `week: 0` = bonusová lekcia mimo poradia.
@@ -66,5 +74,7 @@ Séria dní: stačia 2 zo 4 blokov denne. Týždenný test: postup od 75 %.
 ## Súbory
 - `index.html`: kostra a štýly (svetlá/tmavá téma)
 - `app.js`: logika (SRS, relácie, hry, prepis latinka→azbuka, export/import)
-- `content.js`: obsah týždňov 1–3 (12 lekcií) + 5 bonusových lekcií, spolu ~290 fráz, azbuka, falošní priatelia, tipy
+- `content.js`: základné lekcie (12 + 5), spolu ~290 fráz, azbuka, falošní priatelia, tipy
+- `plan.js`: osobný plán (`weeks[].steps` = poradie lekcií), lekcie p1–p8, pravopis. Bez osobných údajov, repozitár je verejný
+- `readings.js`: dlhé texty do čitárne
 - `sw.js`, `manifest.webmanifest`, `icons/`: PWA (offline, inštalácia)
